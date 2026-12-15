@@ -17,7 +17,10 @@ export interface InvitationConfig {
   endTime: string;
   locationName: string;
   address: string;
+  /** YouTube URL (watch / youtu.be / shorts) or a bare 11-character video id. Leave empty to disable. */
   musicPath: string;
+  /** Detik awal pemutaran lagu (dan titik awal saat lagu diulang). */
+  musicStartSeconds: number;
   photos: InvitationPhotoConfig;
 }
 
@@ -37,7 +40,8 @@ export const invitation: InvitationConfig = {
   endTime: "Selesai",
   locationName: "Warung Pari",
   address: "RT 3 RW 1 No. 40",
-  musicPath: "",
+  musicPath: "https://youtu.be/XFIzRDfgxq0?si=EQEI8AZclVY5IWUP",
+  musicStartSeconds: 23,
   photos: {
     cover: "/images/abi/abi-Photoroom.png",
     hero: "/images/abi/abi-Photoroom.png",

@@ -4,6 +4,11 @@ import { useCountdown } from "./hooks/useCountdown";
 import { useGuestName } from "./hooks/useGuestName";
 import { useToast } from "./hooks/useToast";
 import {
+  getYouTubeId,
+  useYouTubeAudio,
+  YOUTUBE_PLAYER_ELEMENT_ID,
+} from "./hooks/useYouTubeAudio";
+import {
   prefersReducedMotion,
   setupPresentation,
   spawnGoldSparks,
@@ -22,15 +27,20 @@ import { Footer } from "./sections/Footer";
 
 export function App() {
   const [isOpen, setIsOpen] = useState(false);
-  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [isAutoScrolling, setIsAutoScrolling] = useState(false);
 
   const mainRef = useRef<HTMLElement>(null);
-  const audioRef = useRef<HTMLAudioElement>(null);
 
   const guestName = useGuestName();
   const countdown = useCountdown(invitation.eventDate);
   const { message: toastMsg, visible: toastVisible, showToast } = useToast();
+
+  const youtubeId = useMemo(() => getYouTubeId(invitation.musicPath), []);
+  const {
+    isPlaying: isMusicPlaying,
+    play: playMusic,
+    pause: pauseMusic,
+  } = useYouTubeAudio(youtubeId, invitation.musicStartSeconds);
 
   const formattedDate = useMemo(() => {
     if (!invitation.eventDate) return null;
@@ -73,14 +83,12 @@ export function App() {
 
     const ctx = setupPresentation(mainRef.current);
 
-    const autoScrollTimer = window.setTimeout(() => {
-      if (prefersReducedMotion()) return;
+    if (!prefersReducedMotion()) {
       setIsAutoScrolling(true);
       startAutoScroll(() => setIsAutoScrolling(false));
-    }, 1500);
+    }
 
     return () => {
-      window.clearTimeout(autoScrollTimer);
       stopAutoScroll();
       ctx.revert();
     };
@@ -88,12 +96,7 @@ export function App() {
 
   const handleStartOpen = () => {
     window.scrollTo(0, 0);
-    if (invitation.musicPath && audioRef.current) {
-      audioRef.current
-        .play()
-        .then(() => setIsMusicPlaying(true))
-        .catch(() => setIsMusicPlaying(false));
-    }
+    playMusic();
   };
 
   const handleOpenComplete = () => {
@@ -101,23 +104,13 @@ export function App() {
   };
 
   const handleToggleMusic = () => {
-    if (!invitation.musicPath) {
-      showToast("File musik latar belum tersedia.");
+    if (!youtubeId) {
+      showToast("Musik latar belum tersedia.");
       return;
     }
 
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    if (audio.paused) {
-      audio
-        .play()
-        .then(() => setIsMusicPlaying(true))
-        .catch(() => showToast("Musik tidak dapat diputar."));
-    } else {
-      audio.pause();
-      setIsMusicPlaying(false);
-    }
+    if (isMusicPlaying) pauseMusic();
+    else playMusic();
   };
 
   const handleToggleAutoScroll = () => {
@@ -137,19 +130,21 @@ export function App() {
 
   return (
     <>
-      {/* Audio element (never autoplays before user interaction) */}
-      <audio
-        ref={audioRef}
-        src={invitation.musicPath || undefined}
-        loop
-        preload="none"
-      />
+      {/* Hidden YouTube player that provides the background music (audio only) */}
+      {youtubeId && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 left-0 h-[200px] w-[200px] -translate-x-[300%] -translate-y-[300%]"
+        >
+          <div id={YOUTUBE_PLAYER_ELEMENT_ID} className="h-full w-full" />
+        </div>
+      )}
 
       {/* Floating Music & Auto-Scroll Controls */}
       <MusicToggle
         visible={isOpen}
         isPlaying={isMusicPlaying}
-        hasMusic={Boolean(invitation.musicPath)}
+        hasMusic={Boolean(youtubeId)}
         onToggle={handleToggleMusic}
       />
       <AutoScrollToggle

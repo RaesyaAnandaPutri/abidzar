@@ -897,9 +897,13 @@ export function setupPresentation(stageEl: HTMLElement): gsap.Context {
     const SWIPE_MIN_PX = 55;
     let swipeStartX = 0;
     let swipeStartY = 0;
+    let swipeLastX = 0;
+    let swipeLastY = 0;
     let swiping = false;
+    let swipeHandled = false;
 
     const onSwipeStart = (e: PointerEvent) => {
+      swipeHandled = false;
       if (e.pointerType === "mouse" && e.button !== 0) {
         swiping = false;
         return;
@@ -915,34 +919,51 @@ export function setupPresentation(stageEl: HTMLElement): gsap.Context {
         return;
       }
       swiping = true;
-      swipeStartX = e.clientX;
-      swipeStartY = e.clientY;
+      swipeStartX = swipeLastX = e.clientX;
+      swipeStartY = swipeLastY = e.clientY;
     };
 
-    const onSwipeEnd = (e: PointerEvent) => {
+    // Keep tracking so the gesture still resolves when the browser sends
+    // `pointercancel` (e.g. while the finger drags inside a scrollable list).
+    const onSwipeMove = (e: PointerEvent) => {
+      if (!swiping || swipeHandled) return;
+      swipeLastX = e.clientX;
+      swipeLastY = e.clientY;
+    };
+
+    const resolveSwipe = (endX: number, endY: number) => {
       if (!swiping) return;
       swiping = false;
-      const dx = e.clientX - swipeStartX;
-      const dy = e.clientY - swipeStartY;
+      if (swipeHandled) return;
+      const dx = endX - swipeStartX;
+      const dy = endY - swipeStartY;
       // Require a decisive, mostly-horizontal drag so vertical scrolling wins.
       if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) <= Math.abs(dy)) return;
+      swipeHandled = true;
       showSlide(dx < 0 ? currentIndex + 1 : currentIndex - 1, true);
     };
 
-    const onSwipeCancel = () => {
-      swiping = false;
+    const onSwipeEnd = (e: PointerEvent) => resolveSwipe(e.clientX, e.clientY);
+    const onSwipeCancel = () => resolveSwipe(swipeLastX, swipeLastY);
+    // Native image/link dragging would otherwise swallow the pointerup.
+    const onDragStart = (e: DragEvent) => {
+      if (swiping) e.preventDefault();
     };
 
     stageEl.addEventListener("pointerdown", onSwipeStart, { passive: true });
+    stageEl.addEventListener("pointermove", onSwipeMove, { passive: true });
     stageEl.addEventListener("pointerup", onSwipeEnd, { passive: true });
     stageEl.addEventListener("pointercancel", onSwipeCancel, { passive: true });
+    stageEl.addEventListener("dragstart", onDragStart);
 
     return () => {
       presentationGoto = null;
       presentationAdvance = null;
       stageEl.removeEventListener("pointerdown", onSwipeStart);
+      stageEl.removeEventListener("pointermove", onSwipeMove);
       stageEl.removeEventListener("pointerup", onSwipeEnd);
       stageEl.removeEventListener("pointercancel", onSwipeCancel);
+      stageEl.removeEventListener("dragstart", onDragStart);
       cleanupTilt();
       cleanupMag();
     };
