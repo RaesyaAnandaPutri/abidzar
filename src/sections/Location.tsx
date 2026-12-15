@@ -1,5 +1,5 @@
-import React from "react";
-import { MapPin } from "lucide-react";
+import React, { useState } from "react";
+import { MapPin, Navigation } from "lucide-react";
 import { InvitationConfig } from "../config/invitation";
 import { IslamicStar } from "../components/IslamicOrnament";
 import { MotionField } from "../components/MotionField";
@@ -10,6 +10,7 @@ interface LocationProps {
 }
 
 export const Location: React.FC<LocationProps> = ({ config }) => {
+  const [isMapActive, setIsMapActive] = useState(false);
   const fullAddress = [config.locationName, config.address]
     .filter(Boolean)
     .join(", ");
@@ -38,32 +39,73 @@ export const Location: React.FC<LocationProps> = ({ config }) => {
           title="Lokasi Acara"
         />
 
-        <div
-          data-reveal
-          className="mt-6 border border-gold/75 bg-white p-5 shadow-[0_20px_42px_-24px_rgba(89,71,55,0.3)] sm:p-7"
-        >
-          <div className="relative mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-gold/70 bg-ivory text-brown">
-            <span
-              data-beacon-ring
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-full border border-gold/80"
+        <div className="mt-5 border border-gold/75 bg-white shadow-[0_20px_42px_-24px_rgba(89,71,55,0.3)]">
+          {/* Peta lokasi */}
+          <div
+            data-reveal
+            className="relative h-[clamp(220px,40vh,320px)] w-full overflow-hidden border-b border-gold/40"
+          >
+            <iframe
+              title={`Peta lokasi ${config.locationName}`}
+              src={config.mapEmbedUrl}
+              loading="lazy"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="h-full w-full border-0"
             />
-            <MapPin className="relative z-10 h-5 w-5" aria-hidden="true" />
+
+            {/* Overlay transparan: peta baru aktif setelah diketuk, supaya swipe
+                halaman tetap berfungsi di area peta. */}
+            {!isMapActive && (
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="Aktifkan peta interaktif"
+                onClick={() => setIsMapActive(true)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setIsMapActive(true);
+                  }
+                }}
+                className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-ivory/75 text-brown backdrop-blur-[1px] transition-colors hover:bg-ivory/60"
+              >
+                <MapPin className="h-5 w-5 text-gold" aria-hidden="true" />
+                <span className="text-[0.68rem] font-medium tracking-[0.2em] uppercase">
+                  Ketuk untuk menjelajah peta
+                </span>
+              </div>
+            )}
           </div>
 
-          {config.locationName && (
-            <h3 className="font-serif text-2xl font-semibold text-deep">
-              {config.locationName}
-            </h3>
-          )}
+          {/* Nama & alamat */}
+          <div data-reveal className="px-5 py-4">
+            {config.locationName && (
+              <h3 className="font-serif text-xl font-semibold text-deep">
+                {config.locationName}
+              </h3>
+            )}
 
-          <p
-            className={`mt-2 font-serif text-xl leading-relaxed ${
-              fullAddress ? "font-medium text-deep" : "italic text-ink-muted"
-            }`}
-          >
-            {fullAddress || "Alamat lengkap lokasi acara segera diumumkan."}
-          </p>
+            <p
+              className={`mt-1 font-serif text-base leading-relaxed ${
+                fullAddress ? "font-medium text-deep" : "italic text-ink-muted"
+              }`}
+            >
+              {fullAddress || "Alamat lengkap lokasi acara segera diumumkan."}
+            </p>
+
+            {config.mapDirectionsUrl && (
+              <a
+                href={config.mapDirectionsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-classic mt-4 shadow-[0_12px_28px_-12px_rgba(89,71,55,0.5)]"
+              >
+                <Navigation className="h-4 w-4 text-gold" aria-hidden="true" />
+                <span>Buka di Google Maps</span>
+              </a>
+            )}
+          </div>
         </div>
         </div>
       </div>
